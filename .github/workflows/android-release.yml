@@ -1,0 +1,192 @@
+name: Build & Release Android APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Tên tag phiên bản (VD: v1.0.0). Để trống để tự sinh theo số lượt build.'
+        required: false
+        type: string
+        default: ''
+      prerelease:
+        description: 'Đánh dấu là bản thử nghiệm (Pre-release)'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    name: Build APK & Publish Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release metadata and signing mode
+        id: meta
+        env:
+          INPUT_TAG: ${{ inputs.release_tag }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
+          HAS_KEYSTORE: ${{ secrets.KEYSTORE_BASE64 != '' }}
+          HAS_STORE_PASS: ${{ secrets.STORE_PASSWORD != '' }}
+          HAS_KEY_PASS: ${{ secrets.KEY_PASSWORD != '' }}
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            TAG="${GITHUB_REF_NAME}"
+            PRERELEASE="false"
+          else
+            if [ -n "$INPUT_TAG" ]; then
+              TAG="$INPUT_TAG"
+            else
+              TAG="v1.0.0-build.${GITHUB_RUN_NUMBER}"
+            fi
+            PRERELEASE="${INPUT_PRERELEASE:-false}"
+          fi
+
+          if [ "$HAS_KEYSTORE" = "true" ] && [ "$HAS_STORE_PASS" = "true" ] && [ "$HAS_KEY_PASS" = "true" ]; then
+            VARIANT="release"
+            SIGNING_LABEL="Release APK (ký bằng GitHub Secrets Keystore)"
+          elif [ "$HAS_KEYSTORE" = "false" ] && [ "$HAS_STORE_PASS" = "false" ] && [ "$HAS_KEY_PASS" = "false" ]; then
+            VARIANT="debug"
+            SIGNING_LABEL="Debug APK (chưa cấu hình Release Secrets — dùng khóa debug đồng bộ)"
+            if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -z "$INPUT_TAG" ]; then
+              PRERELEASE="true"
+            fi
+          else
+            echo "::error::Cấu hình GitHub Secrets chưa đầy đủ! Vui lòng khai báo đủ cả 3 secrets: KEYSTORE_BASE64, STORE_PASSWORD và KEY_PASSWORD (hoặc xóa hết cả 3 để dùng chế độ Debug APK mặc định)."
+            exit 1
+          fi
+
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "variant=$VARIANT" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$PRERELEASE" >> "$GITHUB_OUTPUT"
+          echo "signing_label=$SIGNING_LABEL" >> "$GITHUB_OUTPUT"
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Accept Android SDK licenses
+        run: |
+          if [ -n "${ANDROID_HOME:-}" ] && [ -x "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          fi
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.3.1
+
+      - name: Prepare signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ "${{ steps.meta.outputs.variant }}" = "release" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "${RUNNER_TEMP}/my-upload-key.jks"
+            echo "Decoded release keystore into temporary runner directory."
+          else
+            if [ -f "debug.keystore.base64" ]; then
+              tr -d '\r\n ' < debug.keystore.base64 | base64 -d > debug.keystore
+              echo "Decoded repository debug.keystore.base64."
+            elif [ ! -f "debug.keystore" ]; then
+              keytool -genkeypair -v \
+                -keystore debug.keystore \
+                -storepass android \
+                -alias androiddebugkey \
+                -keypass android \
+                -keyalg RSA \
+                -keysize 2048 \
+                -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US"
+              echo "Generated ephemeral debug.keystore."
+            fi
+          fi
+
+      - name: Build Android APK (${{ steps.meta.outputs.variant }})
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/my-upload-key.jks
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -f "./gradlew" ]; then
+            chmod +x ./gradlew
+            GRADLE_CMD="./gradlew"
+          else
+            GRADLE_CMD="gradle"
+          fi
+
+          if [ "${{ steps.meta.outputs.variant }}" = "release" ]; then
+            $GRADLE_CMD :app:assembleRelease --no-daemon --stacktrace
+          else
+            $GRADLE_CMD :app:assembleDebug --no-daemon --stacktrace
+          fi
+
+      - name: Package APK and generate SHA-256 checksum
+        id: pkg
+        run: |
+          VARIANT="${{ steps.meta.outputs.variant }}"
+          TAG="${{ steps.meta.outputs.tag }}"
+          SRC_APK=$(find "app/build/outputs/apk/${VARIANT}" -maxdepth 2 -name "*.apk" | head -n 1)
+
+          if [ -z "$SRC_APK" ] || [ ! -f "$SRC_APK" ]; then
+            echo "::error::Không tìm thấy tệp APK trong app/build/outputs/apk/${VARIANT}"
+            exit 1
+          fi
+
+          mkdir -p release-dist
+          APK_NAME="LumaSlide-${TAG}-${VARIANT}.apk"
+          cp "$SRC_APK" "release-dist/${APK_NAME}"
+
+          (cd release-dist && sha256sum "${APK_NAME}" > "${APK_NAME}.sha256")
+          SHA256=$(awk '{print $1}' "release-dist/${APK_NAME}.sha256")
+          SIZE_HUMAN=$(du -h "release-dist/${APK_NAME}" | awk '{print $1}')
+
+          echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
+          echo "sha256=${SHA256}" >> "$GITHUB_OUTPUT"
+          echo "apk_size=${SIZE_HUMAN}" >> "$GITHUB_OUTPUT"
+
+      - name: Clean up temporary keystores
+        if: always()
+        run: |
+          rm -f "${RUNNER_TEMP}/my-upload-key.jks" debug.keystore
+
+      - name: Upload APK workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LumaSlide-${{ steps.meta.outputs.tag }}-${{ steps.meta.outputs.variant }}
+          path: release-dist/*
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: LumaSlide ${{ steps.meta.outputs.tag }}
+          prerelease: ${{ steps.meta.outputs.prerelease == 'true' }}
+          generate_release_notes: true
+          make_latest: ${{ steps.meta.outputs.prerelease != 'true' }}
+          body: |
+            ### Thông tin bản build
+            - **Ứng dụng:** LumaSlide (One UI 6.1 Live Wallpaper)
+            - **Phiên bản:** `${{ steps.meta.outputs.tag }}`
+            - **Loại bản build:** ${{ steps.meta.outputs.signing_label }}
+            - **Tệp APK:** `${{ steps.pkg.outputs.apk_name }}` (${{ steps.pkg.outputs.apk_size }})
+            - **SHA-256:** `${{ steps.pkg.outputs.sha256 }}`
+
+            > **Hướng dẫn cài đặt trên Samsung One UI 6.1:** Tải tệp `.apk` bên dưới, cho phép cài đặt từ trình duyệt/My Files, sau đó mở **LumaSlide** -> bấm **Áp dụng hình nền động** và thêm nút **Đổi ảnh nền** vào bảng Quick Settings.
+          files: |
+            release-dist/*.apk
+            release-dist/*.sha256

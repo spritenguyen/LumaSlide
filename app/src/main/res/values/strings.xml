@@ -1,0 +1,119 @@
+<resources>
+    <string name="app_name">LumaSlide</string>
+    <string name="wallpaper_service_description">Slide ảnh nền mượt theo sự kiện, 0 FPS khi đứng yên, tối ưu cho One UI 6.1</string>
+    <string name="qs_tile_label">Đổi ảnh nền</string>
+    <string name="qs_tile_subtitle_idle">LumaSlide</string>
+
+    <!-- Navigation -->
+    <string name="nav_studio">Tổng quan</string>
+    <string name="nav_albums">Album</string>
+    <string name="nav_motion">Hiệu ứng</string>
+    <string name="nav_power">Lịch &amp; Pin</string>
+
+    <!-- Studio Screen -->
+    <string name="studio_title">LumaSlide</string>
+    <string name="studio_subtitle">Tối ưu mượt mà &amp; tiết kiệm pin cho One UI 6.1</string>
+    <string name="studio_preview_lock">Màn hình khóa</string>
+    <string name="studio_preview_home">Màn hình chính</string>
+    <string name="studio_btn_apply">Áp dụng hình nền động</string>
+    <string name="studio_btn_applied">Đang chạy trên màn hình</string>
+    <string name="studio_btn_next_slide">Chuyển ảnh thử</string>
+    <string name="studio_status_active">Đang hoạt động • 0 FPS khi đứng yên</string>
+    <string name="studio_status_inactive">Chưa áp dụng lên hệ thống</string>
+    <string name="studio_status_power_save">Chế độ Tiết kiệm pin đang bật — Đóng băng hiệu ứng</string>
+    <string name="studio_card_active_source">Nguồn đang phát</string>
+    <string name="studio_card_schedule_day">Đang phát khung Ban ngày</string>
+    <string name="studio_card_schedule_night">Đang phát khung Ban đêm</string>
+    <string name="studio_card_quick_tile_title">Nút đổi nhanh One UI</string>
+    <string name="studio_card_quick_tile_desc">Thêm ô \"Đổi ảnh nền\" vào bảng Quick Settings để chuyển slide tức thì mà không đụng chạm đúp tắt màn hình.</string>
+    <string name="studio_btn_request_tile">Thêm vào Quick Settings</string>
+    <string name="studio_tile_added_toast">Đã gửi yêu cầu thêm nút vào thanh Quick Settings</string>
+    <string name="studio_tile_manual_hint">Vuốt xuống 2 lần > Chỉnh sửa nút > Kéo \"Đổi ảnh nền\" lên bảng nhanh.</string>
+
+    <!-- Albums Screen -->
+    <string name="albums_title">Bộ sưu tập Album</string>
+    <string name="albums_subtitle">Chọn ảnh qua Photo Picker • 0 quyền bộ nhớ rộng</string>
+    <string name="albums_create_fab">Tạo Album</string>
+    <string name="albums_dialog_create_title">Tạo Album mới</string>
+    <string name="albums_dialog_rename_title">Đổi tên Album</string>
+    <string name="albums_dialog_name_hint">Ví dụ: Ban ngày, Du lịch, Tối giản…</string>
+    <string name="albums_dialog_error_empty">Vui lòng nhập tên Album</string>
+    <string name="albums_dialog_delete_title">Xóa Album này?</string>
+    <string name="albums_dialog_delete_body">Tất cả bản ảnh đệm thuộc Album này sẽ được dọn khỏi bộ nhớ riêng của ứng dụng. Ảnh gốc trong thư viện máy không bị ảnh hưởng.</string>
+    <string name="albums_btn_confirm">Xác nhận</string>
+    <string name="albums_btn_cancel">Hủy</string>
+    <string name="albums_btn_delete">Xóa</string>
+    <string name="albums_btn_add_photos">Thêm ảnh từ thư viện</string>
+    <string name="albums_btn_set_active">Chọn phát</string>
+    <string name="albums_badge_active">Đang phát</string>
+    <string name="albums_badge_day">Ban ngày</string>
+    <string name="albums_badge_night">Ban đêm</string>
+    <string name="albums_empty_title">Album chưa có ảnh nào</string>
+    <string name="albums_empty_desc">Thêm ảnh từ thư viện bằng Android Photo Picker. Ứng dụng sẽ tự động nén đệm đúng độ phân giải màn hình để chống giật và tiết kiệm RAM.</string>
+    <string name="albums_importing_progress">Đang tối ưu %1$d / %2$d ảnh cho màn hình…</string>
+    <string name="albums_import_done">Đã thêm và tối ưu %1$d ảnh</string>
+    <string name="albums_import_partial_error">Thêm %1$d ảnh thành công, bỏ qua %2$d ảnh không đọc được</string>
+    <string name="albums_slide_count">%1$d ảnh</string>
+    <string name="albums_default_day_name">Ban ngày • Sắc sáng</string>
+    <string name="albums_default_night_name">Ban đêm • AMOLED</string>
+
+    <!-- Motion Screen -->
+    <string name="motion_title">Hiệu ứng &amp; Hiển thị</string>
+    <string name="motion_subtitle">Vẽ phần cứng khi chuyển cảnh, nghỉ hoàn toàn khi đứng yên</string>
+    <string name="motion_section_transition">Kiểu chuyển cảnh GPU nhẹ</string>
+    <string name="motion_crossfade">Mờ dần (Crossfade)</string>
+    <string name="motion_crossfade_desc">Êm dịu, tự nhiên, tiết kiệm tài nguyên nhất</string>
+    <string name="motion_slide">Trượt ngang (Slide Push)</string>
+    <string name="motion_slide_desc">Chuyển cảnh mượt kiểu bộ sưu tập One UI</string>
+    <string name="motion_zoom">Phóng nhẹ (Zoom Fade)</string>
+    <string name="motion_zoom_desc">Hiệu ứng chiều sâu điện ảnh 1.06x</string>
+    <string name="motion_blur">Mờ kính (Soft Dissolve)</string>
+    <string name="motion_blur_desc">Chuyển sắc mềm mại với lớp phủ ánh sáng</string>
+    <string name="motion_duration_label">Thời lượng chuyển cảnh</string>
+    <string name="motion_section_oneui">Tối ưu hiển thị One UI 6.1</string>
+    <string name="motion_dim_label">Độ tối phủ nền (Dimming)</string>
+    <string name="motion_dim_desc">Giúp đồng hồ và chữ dưới icon luôn dễ đọc trên ảnh sáng</string>
+    <string name="motion_scrim_title">Phủ bóng nhẹ vùng đồng hồ &amp; thanh Dock</string>
+    <string name="motion_scrim_desc">Thêm lớp gradient cực mỏng ở mép trên và đáy màn hình</string>
+    <string name="motion_lock_extra_dim_title">Tăng độ tối riêng trên Màn hình khóa</string>
+    <string name="motion_lock_extra_dim_desc">Tự nhận diện Keyguard để làm dịu nền khi xem đồng hồ khóa</string>
+    <string name="motion_parallax_title">Dịch chuyển Parallax theo trang Home</string>
+    <string name="motion_parallax_desc">Chỉ dịch ảnh khi bạn vuốt trang, không dùng cảm biến con quay</string>
+    <string name="motion_material_you_title">Đồng bộ màu Material You</string>
+    <string name="motion_material_you_desc">Chỉ báo màu hệ thống khi đổi Album để tránh One UI tải lại giao diện gây khựng</string>
+
+    <!-- Schedule & Power Screen -->
+    <string name="power_title">Lịch trình &amp; Pin</string>
+    <string name="power_subtitle">Không Wake-Lock nền • Bảo vệ màn hình LTPO 120Hz</string>
+    <string name="power_section_triggers">Kích hoạt đổi ảnh</string>
+    <string name="power_interval_label">Chu kỳ tự động đổi ảnh</string>
+    <string name="power_interval_manual">Thủ công / Mở khóa</string>
+    <string name="power_unlock_title">Đổi ảnh mỗi lần mở khóa</string>
+    <string name="power_unlock_desc">Chuyển cảnh mượt ngay khi bạn mở khóa điện thoại</string>
+    <string name="power_unlock_cooldown_label">Thời gian nghỉ giữa các lần mở khóa</string>
+    <string name="power_shuffle_title">Phát ngẫu nhiên (Shuffle)</string>
+    <string name="power_shuffle_desc">Tránh lặp lại ảnh vừa xem trong cùng Album</string>
+    <string name="power_section_daynight">Lịch Album Sáng &amp; Tối</string>
+    <string name="power_daynight_enable">Tự động chuyển Album theo giờ</string>
+    <string name="power_daynight_desc">Phát bộ ảnh sáng ban ngày và bộ ảnh AMOLED dịu mắt buổi tối</string>
+    <string name="power_day_start_label">Bắt đầu Ban ngày</string>
+    <string name="power_night_start_label">Bắt đầu Ban đêm</string>
+    <string name="power_day_album_label">Album Ban ngày</string>
+    <string name="power_night_album_label">Album Ban đêm</string>
+    <string name="power_night_extra_dim">Làm tối thêm vào Ban đêm</string>
+    <string name="power_section_battery">Bảo vệ pin thông minh</string>
+    <string name="power_pause_powersave_title">Đóng băng hiệu ứng khi Tiết kiệm pin</string>
+    <string name="power_pause_powersave_desc">Tự động tắt animation khi bật Power Saving Mode của One UI</string>
+    <string name="power_low_battery_label">Ngưỡng pin yếu đóng băng hiệu ứng</string>
+    <string name="power_instant_swap_title">Đổi ảnh tĩnh tức thì khi pin yếu</string>
+    <string name="power_instant_swap_desc">Bỏ qua hiệu ứng chuyển cảnh để giữ GPU ở mức tối thiểu</string>
+
+    <!-- Accessibility / General -->
+    <string name="cd_back">Quay lại</string>
+    <string name="cd_more_options">Tùy chọn thêm</string>
+    <string name="cd_delete_slide">Xóa ảnh khỏi Album</string>
+    <string name="cd_wallpaper_preview">Xem trước hình nền slide</string>
+    <string name="cd_album_cover">Ảnh bìa Album</string>
+    <string name="error_no_live_wallpaper_picker">Thiết bị này không hỗ trợ trình chọn hình nền động trực tiếp.</string>
+    <string name="error_generic_retry">Thử lại</string>
+</resources>
