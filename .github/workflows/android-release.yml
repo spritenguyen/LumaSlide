@@ -2,12 +2,18 @@ name: Build & Release Signed Android APK
 
 on:
   push:
+    branches:
+      - main
+      - master
     tags:
       - 'v*'
+    paths-ignore:
+      - 'GITHUB_RELEASE_SETUP.md'
+      - 'README.md'
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Tên tag phiên bản (VD: v1.0.0). Để trống để tự sinh theo số lượt build.'
+        description: 'Tên tag phiên bản (VD: v1.0.0). Để trống để tự sinh v1.0.<số_lượt_build>.'
         required: false
         type: string
         default: ''
@@ -26,18 +32,22 @@ concurrency:
 
 jobs:
   build-and-release:
-    name: Build Signed Release APK
+    name: Build Signed Release APK & Publish
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 10
 
       - name: Validate required signing secrets and resolve version
         id: meta
         env:
           INPUT_TAG: ${{ inputs.release_tag }}
           INPUT_PRERELEASE: ${{ inputs.prerelease }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
           HAS_KEYSTORE: ${{ secrets.KEYSTORE_BASE64 != '' }}
           HAS_STORE_PASS: ${{ secrets.STORE_PASSWORD != '' }}
           HAS_KEY_PASS: ${{ secrets.KEY_PASSWORD != '' }}
@@ -48,18 +58,21 @@ jobs:
           [ "$HAS_KEY_PASS" != "true" ] && MISSING="${MISSING} KEY_PASSWORD"
 
           if [ -n "$MISSING" ]; then
-            echo "::error::Thiếu GitHub Secrets bắt buộc để ký cố định bản Release:${MISSING}. Vui lòng cấu hình đủ 3 secrets (KEYSTORE_BASE64, STORE_PASSWORD, KEY_PASSWORD) trong Settings -> Secrets and variables -> Actions (xem GITHUB_RELEASE_SETUP.md)."
+            echo "::error::Thiếu GitHub Secrets bắt buộc để ký cố định bản Release:${MISSING}. Vui lòng cấu hình đủ 3 secrets (KEYSTORE_BASE64, STORE_PASSWORD, KEY_PASSWORD) trong Settings -> Secrets and variables -> Actions."
             exit 1
           fi
 
-          if [ "${{ github.event_name }}" = "push" ]; then
+          if [ "$EVENT_NAME" = "push" ] && [ "$REF_TYPE" = "tag" ]; then
             TAG="${GITHUB_REF_NAME}"
+            PRERELEASE="false"
+          elif [ "$EVENT_NAME" = "push" ]; then
+            TAG="v1.0.${GITHUB_RUN_NUMBER}"
             PRERELEASE="false"
           else
             if [ -n "$INPUT_TAG" ]; then
               TAG="$INPUT_TAG"
             else
-              TAG="v1.0.0-build.${GITHUB_RUN_NUMBER}"
+              TAG="v1.0.${GITHUB_RUN_NUMBER}"
             fi
             PRERELEASE="${INPUT_PRERELEASE:-false}"
           fi
@@ -67,6 +80,7 @@ jobs:
           VERSION_NAME="${TAG#v}"
           VERSION_CODE="${GITHUB_RUN_NUMBER}"
 
+          echo "Resolved release tag=${TAG}, versionName=${VERSION_NAME}, versionCode=${VERSION_CODE}, prerelease=${PRERELEASE}"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
           echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
@@ -128,10 +142,10 @@ jobs:
         id: pkg
         run: |
           TAG="${{ steps.meta.outputs.tag }}"
-          SRC_APK=$(find "app/build/outputs/apk/release" -maxdepth 2 -name "*.apk" | head -n 1)
+          SRC_APK=$(find "app/build/outputs/apk/release" -maxdepth 2 -name "*.apk" | sort | head -n 1)
 
-          if [ -z "$SRC_APK" ] || [ ! -f "$SRC_APK" ]; then
-            echo "::error::Không tìm thấy tệp Release APK trong app/build/outputs/apk/release"
+          if [ -z "$SRC_APK" ] || [ ! -s "$SRC_APK" ]; then
+            echo "::error::Không tìm thấy tệp Release APK hợp lệ trong app/build/outputs/apk/release"
             exit 1
           fi
 
@@ -161,6 +175,7 @@ jobs:
           APK_SHA256=$(awk '{print $1}' "release-dist/${APK_NAME}.sha256")
           SIZE_HUMAN=$(du -h "release-dist/${APK_NAME}" | awk '{print $1}')
 
+          echo "Packaged release-dist/${APK_NAME} (${SIZE_HUMAN})"
           echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
           echo "apk_sha256=${APK_SHA256}" >> "$GITHUB_OUTPUT"
           echo "cert_sha256=${CERT_SHA256}" >> "$GITHUB_OUTPUT"
@@ -175,26 +190,91 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: LumaSlide-${{ steps.meta.outputs.tag }}-release
-          path: release-dist/*
-          retention-days: 30
-
-      - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ steps.meta.outputs.tag }}
-          name: LumaSlide ${{ steps.meta.outputs.tag }}
-          prerelease: ${{ steps.meta.outputs.prerelease == 'true' }}
-          generate_release_notes: true
-          make_latest: ${{ steps.meta.outputs.prerelease != 'true' }}
-          body: |
-            ### Thông tin bản phát hành (Cố định chữ ký cập nhật)
-            - **Ứng dụng:** LumaSlide (`com.aistudio.lumaslide.vkpqzx`)
-            - **Phiên bản:** `${{ steps.meta.outputs.version_name }}` (versionCode: `${{ steps.meta.outputs.version_code }}`)
-            - **Tệp APK:** `${{ steps.pkg.outputs.apk_name }}` (${{ steps.pkg.outputs.apk_size }})
-            - **APK SHA-256:** `${{ steps.pkg.outputs.apk_sha256 }}`
-            - **Chữ ký cố định (Cert SHA-256):** `${{ steps.pkg.outputs.cert_sha256 }}`
-
-            > **Cập nhật trên Samsung One UI 6.1:** Mọi bản phát hành có cùng **Cert SHA-256** và `versionCode` cao hơn đều cài đè trực tiếp lên bản cũ, giữ nguyên toàn bộ Album ảnh và cấu hình hình nền động.
-          files: |
+          path: |
             release-dist/*.apk
             release-dist/*.sha256
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Publish and verify GitHub Release (gh CLI)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION_NAME: ${{ steps.meta.outputs.version_name }}
+          VERSION_CODE: ${{ steps.meta.outputs.version_code }}
+          PRERELEASE: ${{ steps.meta.outputs.prerelease }}
+          APK_NAME: ${{ steps.pkg.outputs.apk_name }}
+          APK_SIZE: ${{ steps.pkg.outputs.apk_size }}
+          APK_SHA256: ${{ steps.pkg.outputs.apk_sha256 }}
+          CERT_SHA256: ${{ steps.pkg.outputs.cert_sha256 }}
+        run: |
+          APK_FILE="release-dist/${APK_NAME}"
+          SHA_FILE="release-dist/${APK_NAME}.sha256"
+          NOTES_FILE="release-dist/RELEASE_NOTES.md"
+
+          if [ ! -s "$APK_FILE" ] || [ ! -s "$SHA_FILE" ]; then
+            echo "::error::Thiếu tệp đóng gói APK hoặc SHA-256 trước khi đăng Release."
+            exit 1
+          fi
+
+          RECENT_COMMITS=$(git log -n 5 --pretty=format:"- %s (\`%h\`)" || true)
+
+          cat > "$NOTES_FILE" <<EOF
+          ### Thông tin bản phát hành (Cố định chữ ký cập nhật)
+          - **Ứng dụng:** LumaSlide (\`com.aistudio.lumaslide.vkpqzx\`)
+          - **Phiên bản:** \`${VERSION_NAME}\` (versionCode: \`${VERSION_CODE}\`)
+          - **Tệp APK:** \`${APK_NAME}\` (${APK_SIZE})
+          - **APK SHA-256:** \`${APK_SHA256}\`
+          - **Chữ ký cố định (Cert SHA-256):** \`${CERT_SHA256}\`
+
+          > **Cập nhật trên Samsung One UI 6.1:** Mọi bản phát hành có cùng **Cert SHA-256** và \`versionCode\` cao hơn đều cài đè trực tiếp lên bản cũ, giữ nguyên toàn bộ Album ảnh và cấu hình hình nền động.
+
+          ### Thay đổi gần đây
+          ${RECENT_COMMITS}
+          EOF
+
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "Release ${TAG} already exists -> uploading assets with --clobber..."
+            gh release upload "$TAG" "$APK_FILE" "$SHA_FILE" --clobber
+            if [ "$PRERELEASE" = "true" ]; then
+              gh release edit "$TAG" --title "LumaSlide ${TAG}" --notes-file "$NOTES_FILE" --prerelease
+            else
+              gh release edit "$TAG" --title "LumaSlide ${TAG}" --notes-file "$NOTES_FILE" --latest
+            fi
+          else
+            echo "Creating new GitHub Release ${TAG} targeting commit ${GITHUB_SHA}..."
+            if [ "$PRERELEASE" = "true" ]; then
+              gh release create "$TAG" "$APK_FILE" "$SHA_FILE" \
+                --target "${GITHUB_SHA}" \
+                --title "LumaSlide ${TAG}" \
+                --notes-file "$NOTES_FILE" \
+                --prerelease
+            else
+              gh release create "$TAG" "$APK_FILE" "$SHA_FILE" \
+                --target "${GITHUB_SHA}" \
+                --title "LumaSlide ${TAG}" \
+                --notes-file "$NOTES_FILE" \
+                --latest
+            fi
+          fi
+
+          # Mandatory post-publish verification: fail if Release or APK asset is missing
+          RELEASE_URL=$(gh release view "$TAG" --json url --jq '.url')
+          ASSETS=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+          echo "Published Release URL: ${RELEASE_URL}"
+          echo "Verified Release Assets:"
+          echo "$ASSETS"
+
+          if ! printf '%s\n' "$ASSETS" | grep -Fxq "$APK_NAME"; then
+            echo "::error::Release ${TAG} đã được tạo nhưng không tìm thấy tệp ${APK_NAME} trong Assets!"
+            exit 1
+          fi
+
+          {
+            echo "## Đã phát hành Release APK thành công"
+            echo ""
+            echo "- **Trang tải Release:** ${RELEASE_URL}"
+            echo "- **Tệp APK:** \`${APK_NAME}\` (${APK_SIZE})"
+            echo "- **Phiên bản:** \`${VERSION_NAME}\` (versionCode: \`${VERSION_CODE}\`)"
+            echo "- **Chữ ký cố định (Cert SHA-256):** \`${CERT_SHA256}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

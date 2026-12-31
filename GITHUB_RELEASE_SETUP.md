@@ -36,13 +36,16 @@ Sau khi đã lưu đủ 3 Secrets:
 
 ---
 
-## Bước 4: Build & Phát hành APK cập nhật cố định chữ ký
+## Bước 4: Tự động Build & Phát hành APK lên GitHub Releases
 
-Từ lúc này, mỗi khi bạn cần xuất bản hoặc cập nhật ứng dụng:
-- **Cách A (Tạo tag phiên bản):** Tạo tag `v1.0.0`, `v1.1.0`, … trên GitHub (hoặc `git tag v1.0.0 && git push origin v1.0.0`).
-- **Cách B (Chạy thủ công):** Mở tab **Actions → Build & Release Signed Android APK → Run workflow**.
+Từ lúc này, workflow chính `.github/workflows/android-release.yml` sẽ **tự động chạy** trong cả 3 trường hợp:
+- **Tự động khi đẩy/đồng bộ code lên nhánh `main` (hoặc `master`):** Tự tạo bản Release mới dạng `v1.0.<số_lượt_build>` gắn nhãn **Latest** kèm file `.apk` và `.sha256` ngay tại mục **Releases**.
+- **Khi đẩy tag phiên bản riêng (VD: `v2.0.0`):** Tự tạo Release đúng theo tên tag đó.
+- **Chạy thủ công:** Mở tab **Actions → Build & Release Signed Android APK → Run workflow**.
 
-Workflow chính `.github/workflows/android-release.yml` sẽ tự động:
+Workflow tự động đảm bảo:
 - Kiểm tra đủ 3 Secrets & mật khẩu/alias `upload` (dừng lỗi ngay nếu thiếu, không bao giờ xuất nhầm bản lệch chữ ký).
-- Tự lấy `versionName` từ tag và tăng `versionCode` theo số lượt chạy GitHub Actions để cài đè cập nhật mượt trên One UI 6.1.
-- Xác minh chữ ký sau build bằng `apksigner` và in **Cert SHA-256** cố định cùng tệp `.apk` và `.sha256` lên mục **GitHub Releases**.
+- Tự tăng `versionCode` theo số lượt chạy GitHub Actions để cài đè cập nhật mượt trên One UI 6.1.
+- Xác minh chữ ký bằng `apksigner` và **kiểm chứng ngược bằng `gh release view`** đảm bảo tệp `.apk` thực sự nằm trong mục **Releases** (kèm link tải trực tiếp trong Job Summary).
+
+> **Lưu ý quyền GitHub Actions:** Nếu kho chưa cho phép workflow tạo Release (lỗi 403), vào **Settings → Actions → General → Workflow permissions** và chọn **Read and write permissions**.
