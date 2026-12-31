@@ -1,62 +1,48 @@
-# Hướng dẫn thiết lập 3 GitHub Secrets ký cố định & xuất Release APK
+# Hướng dẫn tạo 3 GitHub Secrets ngay trên GitHub & xuất Release APK cố định
 
-Workflow `.github/workflows/android-release.yml` chạy ở chế độ **ký cố định nghiêm ngặt**: bắt buộc có đủ 3 GitHub Secrets bên dưới để đảm bảo mọi bản APK phát hành về sau đều có chung 1 chữ ký số và **cài đè cập nhật trực tiếp** lên bản cũ trên điện thoại Android / One UI 6.1.
-
----
-
-## Bước 1: Tạo tệp Keystore cố định (chỉ làm 1 lần duy nhất)
-
-Chạy lệnh sau trên máy cá nhân (đã cài JDK / Android Studio). **Bắt buộc giữ nguyên `-alias upload`** để khớp cấu hình ký của dự án:
-
-```bash
-keytool -genkeypair -v \
-  -keystore my-upload-key.jks \
-  -alias upload \
-  -keyalg RSA \
-  -keysize 2048 \
-  -validity 10000
-```
-
-> **Quan trọng:** Hãy sao lưu tệp `my-upload-key.jks` cùng mật khẩu ra ổ cứng ngoài hoặc trình quản lý mật khẩu. Nếu mất tệp này và tạo khóa mới, bạn sẽ phải gỡ bản cũ trước khi cài bản mới. Tuyệt đối **không** đẩy tệp `.jks` lên Git (đã được chặn sẵn trong `.gitignore`).
+Bạn **không cần cài JDK hay chạy lệnh trên máy cá nhân**. Toàn bộ bước tạo khóa ký cố định được thực hiện 1 lần duy nhất ngay trên trình duyệt GitHub rồi xóa workflow tạo khóa đi.
 
 ---
 
-## Bước 2: Mã hóa Keystore sang chuỗi Base64
+## Bước 1: Chạy workflow tạo khóa 1 lần ngay trên GitHub
 
-- **Linux / macOS:**
-  ```bash
-  base64 -i my-upload-key.jks | tr -d '\n'
-  ```
-- **Windows PowerShell:**
-  ```powershell
-  [Convert]::ToBase64String([IO.File]::ReadAllBytes("my-upload-key.jks")) | Set-Clipboard
-  ```
-  *(Lệnh Windows tự copy chuỗi Base64 vào clipboard để dán thẳng lên GitHub).*
+1. *(Khuyến nghị bảo mật)* Đảm bảo kho GitHub đang ở chế độ **Private** trước khi tạo khóa.
+2. Vào tab **Actions** → chọn **Generate Signing Keystore (Run Once & Delete)** → bấm **Run workflow**.
+3. Đợi ~20 giây chạy xong, mở lượt chạy đó và tải Artifact **`lumaslide-keystore-secrets-DELETE-AFTER-USE`** ở cuối trang.
+
+> Workflow tự động tạo khóa chuẩn `-alias upload`, tự sinh mật khẩu mạnh 24 ký tự, kiểm thử giải mã ngược thành công và không bao giờ in giá trị bí mật ra log.
 
 ---
 
-## Bước 3: Khai báo đủ 3 Secrets trên GitHub
+## Bước 2: Nhập đủ 3 Secrets trên GitHub
 
-Mở kho GitHub của bạn → **Settings → Secrets and variables → Actions → New repository secret**, tạo đúng 3 mục:
+Giải nén gói Artifact vừa tải và dán nội dung của 3 tệp `.txt` vào **Settings → Secrets and variables → Actions → New repository secret**:
 
-| Tên Secret | Giá trị |
+| Tên Secret | Lấy nội dung từ tệp |
 | :--- | :--- |
-| `KEYSTORE_BASE64` | Chuỗi Base64 lấy ở Bước 2 |
-| `STORE_PASSWORD` | Mật khẩu kho khóa (*keystore password*) đặt ở Bước 1 |
-| `KEY_PASSWORD` | Mật khẩu khóa (*key password*, thường trùng `STORE_PASSWORD`) |
+| `KEYSTORE_BASE64` | `KEYSTORE_BASE64.txt` |
+| `STORE_PASSWORD` | `STORE_PASSWORD.txt` |
+| `KEY_PASSWORD` | `KEY_PASSWORD.txt` |
+
+*(Nên lưu giữ riêng tệp `my-upload-key.jks` + mật khẩu ở nơi sao lưu cá nhân an toàn; tuyệt đối không commit tệp `.jks` lên Git).*
 
 ---
 
-## Bước 4: Phát hành & Kiểm tra chữ ký cố định
+## Bước 3: Xóa sạch lượt chạy & xóa workflow tạo khóa
 
-- **Cách A (Đẩy tag phiên bản):**
-  ```bash
-  git tag v1.0.0
-  git push origin v1.0.0
-  ```
-- **Cách B (Chạy thủ công):** Vào tab **Actions → Build & Release Signed Android APK → Run workflow**.
+Sau khi đã lưu đủ 3 Secrets:
+1. Vào lại lượt chạy **Generate Signing Keystore (Run Once & Delete)** → bấm menu `...` góc phải → **Delete workflow run** (hủy Artifact chứa khóa ngay lập tức).
+2. Mở tệp `.github/workflows/generate-keystore-once.yml` trên GitHub → bấm biểu tượng thùng rác **Delete file** → **Commit changes**.
 
-### Điều workflow tự đảm bảo ở mỗi bản phát hành:
-1. Thiếu bất kỳ Secret nào trong 3 khóa, sai mật khẩu, hoặc sai alias `upload` → **dừng lỗi ngay**, không bao giờ xuất nhầm bản lệch chữ ký.
-2. Tự lấy `versionName` từ tag (`v1.1.0` → `1.1.0`) và tự tăng `versionCode` theo số lượt chạy GitHub Actions (`GITHUB_RUN_NUMBER`) để cài đè cập nhật mượt.
-3. Tự chạy `apksigner verify --print-certs` sau build và in **Cert SHA-256** lên trang **GitHub Releases** — chỉ cần thấy dòng **Cert SHA-256** giống hệt bản trước là chắc chắn cài đè cập nhật 100% thành công.
+---
+
+## Bước 4: Build & Phát hành APK cập nhật cố định chữ ký
+
+Từ lúc này, mỗi khi bạn cần xuất bản hoặc cập nhật ứng dụng:
+- **Cách A (Tạo tag phiên bản):** Tạo tag `v1.0.0`, `v1.1.0`, … trên GitHub (hoặc `git tag v1.0.0 && git push origin v1.0.0`).
+- **Cách B (Chạy thủ công):** Mở tab **Actions → Build & Release Signed Android APK → Run workflow**.
+
+Workflow chính `.github/workflows/android-release.yml` sẽ tự động:
+- Kiểm tra đủ 3 Secrets & mật khẩu/alias `upload` (dừng lỗi ngay nếu thiếu, không bao giờ xuất nhầm bản lệch chữ ký).
+- Tự lấy `versionName` từ tag và tăng `versionCode` theo số lượt chạy GitHub Actions để cài đè cập nhật mượt trên One UI 6.1.
+- Xác minh chữ ký sau build bằng `apksigner` và in **Cert SHA-256** cố định cùng tệp `.apk` và `.sha256` lên mục **GitHub Releases**.
